@@ -1,0 +1,185 @@
+
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111318">
+<title>ClipConvert - YouTube Downloader</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;background:#111318;color:white;
+  font-family:Arial,sans-serif;
+  min-height:100vh;display:flex;
+  flex-direction:column;align-items:center;
+}
+header{
+  width:100%;padding:25px 7%;
+  display:flex;justify-content:space-between;
+  align-items:center;
+}
+.logo{font-size:25px;font-weight:800}
+.logo span,h1 span{color:#d7ff55}
+main{
+  width:90%;max-width:620px;
+  margin:auto;text-align:center;padding:45px 0;
+}
+.tag{color:#d7ff55;font-size:11px;letter-spacing:3px}
+h1{font-size:clamp(43px,8vw,68px);letter-spacing:-3px}
+.description{color:#aaa;line-height:1.6}
+.panel{
+  margin-top:35px;background:#1c1e25;
+  border:1px solid #333;border-radius:18px;
+  padding:25px;text-align:left;
+}
+label{
+  display:block;color:#aaa;font-size:11px;
+  font-weight:bold;margin:0 0 12px;
+}
+input{
+  width:100%;padding:17px;border-radius:9px;
+  background:#292b33;border:1px solid #444;
+  color:white;font-size:15px;margin-bottom:23px;
+}
+.formats{display:flex;gap:12px;margin-bottom:22px}
+.format{
+  flex:1;padding:14px;border:1px solid #444;
+  background:#292b33;color:white;border-radius:9px;
+  font-weight:bold;cursor:pointer;
+}
+.format.active{background:#d7ff55;color:#111318}
+#download{
+  width:100%;padding:17px;background:#d7ff55;
+  border:0;border-radius:9px;font-weight:bold;
+  font-size:16px;cursor:pointer;
+}
+#download:disabled{opacity:.5}
+#status{
+  color:#aaa;text-align:center;font-size:13px;
+  min-height:20px;margin-top:16px;
+  overflow-wrap:anywhere;
+}
+footer{padding:25px;color:#777;font-size:12px;text-align:center}
+</style>
+</head>
+
+<body>
+<header>
+  <div class="logo">ClipConvert<span>.</span></div>
+</header>
+
+<main>
+  <div class="tag">YOUTUBE VIDEO DOWNLOADER</div>
+  <h1>Download.<br><span>Convert.</span> Enjoy.</h1>
+  <p class="description">
+    Cola o link do vídeo e escolhe o formato que pretendes.
+  </p>
+
+  <div class="panel">
+    <label for="videoUrl">LINK DO YOUTUBE</label>
+    <input id="videoUrl" type="url"
+      placeholder="https://www.youtube.com/watch?v=..."
+      required>
+
+    <label>ESCOLHE O FORMATO</label>
+    <div class="formats">
+      <button class="format active" data-format="mp4">MP4</button>
+      <button class="format" data-format="mp3">MP3</button>
+    </div>
+
+    <button id="download">Descarregar →</button>
+    <div id="status" role="status" aria-live="polite"></div>
+  </div>
+</main>
+
+<footer>
+  © 2026 ClipConvert · Utiliza apenas conteúdo que tens autorização para descarregar.
+</footer>
+
+<script>
+const API_URL = "https://you-ak7r.onrender.com";
+
+let format = "mp4";
+
+const buttons = document.querySelectorAll(".format");
+const downloadButton = document.getElementById("download");
+const status = document.getElementById("status");
+
+buttons.forEach(button => {
+  button.addEventListener("click", () => {
+    buttons.forEach(b => b.classList.remove("active"));
+    button.classList.add("active");
+    format = button.dataset.format;
+  });
+});
+
+downloadButton.addEventListener("click", async () => {
+  const url = document.getElementById("videoUrl").value.trim();
+
+  if (!url) {
+    status.textContent = "Cola primeiro o link do vídeo.";
+    return;
+  }
+
+  try {
+    const parsed = new URL(url);
+    const validHost = [
+      "youtube.com", "www.youtube.com",
+      "m.youtube.com", "youtu.be",
+      "www.youtube-nocookie.com"
+    ];
+
+    if (!["http:", "https:"].includes(parsed.protocol) ||
+        !validHost.includes(parsed.hostname)) {
+      throw new Error("Introduz um link válido do YouTube.");
+    }
+  } catch (error) {
+    status.textContent = error.message || "Link inválido.";
+    return;
+  }
+
+  downloadButton.disabled = true;
+  status.textContent = "A preparar o download. Aguarda...";
+
+  try {
+    const endpoint = new URL("/download", API_URL);
+    endpoint.searchParams.set("url", url);
+    endpoint.searchParams.set("format", format);
+
+    const response = await fetch(endpoint);
+
+    if (!response.ok) {
+      throw new Error("O servidor não conseguiu processar o vídeo.");
+    }
+
+    const blob = await response.blob();
+
+    if (!blob.size) throw new Error("Ficheiro vazio.");
+
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = objectUrl;
+    link.download = format === "mp3"
+      ? "clipconvert.mp3"
+      : "clipconvert.mp4";
+
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
+
+    status.textContent = "Download iniciado!";
+  } catch (error) {
+    status.textContent = error.message +
+      " Verifica se o backend está ativo e configurado.";
+  } finally {
+    downloadButton.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
